@@ -1,6 +1,23 @@
-class Iterator {
+class Iterator<T> {
     // tuple with N elements
-    fun windows<N: int>() -> (int; N) {
-        
+    fun windows<N: int>() -> Iterator<(T; N)> {
+        var as_opt: (T?; N) = (nil; N);
+        var next_idx: int = 0;
+
+        fun() -> (T; N)? {
+            if next_idx >= N {
+                as_opt.rotate_left();
+                let next = self.next() else return nil;
+                as_opt[N - 1] = next;
+            }
+            else {
+                while next_idx < N {
+                    let next = self.next() else return nil;
+                    as_opt[next_idx] = next;
+                }
+            }
+
+            as_opt.map(|e| e.or_panic())
+        }
     }
 }

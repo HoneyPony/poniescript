@@ -1,0 +1,15 @@
+class Texture{}
+
+class Ponyquad {
+    fun load_texture(path: StrBuf) -> Texture {new Texture{}}
+}
+
+let quad = new Ponyquad{};
+
+var my_tex = quad.load_texture("abc");
+
+mod Ponyquad {
+    class Texture {}
+}
+
+use ponyquad::*;

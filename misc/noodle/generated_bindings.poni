@@ -1,0 +1,12 @@
+@extern @opaque class Tilemap {
+    @extern("pq_Tilemap_get_size") fun get_size() -> vec2i;
+
+    @extern("pq_Tilemap_get_object") fun get_object(name: StrBuf) -> Object?;
+
+    @extern @opaque class Object {
+        @extern("pq_Tilemap_Object_get_float") fun get_float(name: StrBuf) -> float;
+        @extern("pq_Tilemap_Object_get_int") fun get_int(name: StrBuf) -> int;
+    }
+}
+
+@extern("pq_load_tilemap") fun load_tilemap(path: StrBuf) -> Tilemap;
