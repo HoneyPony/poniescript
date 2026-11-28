@@ -11,7 +11,9 @@ members = [
     "poni-doc-cli",
     "poni-arena",
     "ponyquad",
-    "ponyquad-hot-host"
+    "ponyquad-hot-host",
+    "poni-rt2",
+    "poni-rt-macros"
 ]
 #, "poniescript-gc-benchmark"]
 

@@ -1239,6 +1239,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "poni-rt-macros"
+version = "0.1.0"
+
+[[package]]
+name = "poni-rt2"
+version = "0.1.0"
+
+[[package]]
 name = "poniescript"
 version = "0.1.0"
 dependencies = [
