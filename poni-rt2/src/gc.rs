@@ -24,12 +24,14 @@ impl<T: abi::HasHeader> AsRef<T> for Gc<T> {
     }
 }
 
-impl<'a, T: abi::HasHeader> abi::AsArg<'a> for &'a T
-    where &'a T: abi::AsScript
-{
+impl<T: abi::HasHeader + abi::AsScript> abi::AsScript for Gc<T> {
+    const TYPE_NAME: &'static str = T::TYPE_NAME;
+}
+
+impl<'a, T: abi::HasHeader + abi::AsScript> abi::AsArg<'a> for &'a T {
     type ArgTy = Gc<T>;
 
-    fn from(arg: &'a Self::ArgTy) -> &'a T {
+    fn from_abi(arg: &'a Self::ArgTy) -> &'a T {
         arg.get_inner()
     }
 }
