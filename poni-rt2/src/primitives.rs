@@ -1,6 +1,6 @@
 use std::sync::atomic::{AtomicI64, AtomicU32, Ordering};
 
-use crate::abi;
+use crate::{abi, gc};
 
 pub type Int = i64;
 pub type Float = f32;
@@ -60,6 +60,11 @@ macro_rules! primitive {
 
             #[inline(always)]
             fn to_abi(self) -> Self::ReturnTy { self }
+        }
+
+        impl gc::Trace for $ty {
+            // Garbage collection for primitives is a no-op.
+            fn visit(&self, _collector: &mut gc::Collector) {}
         }
     };
 }

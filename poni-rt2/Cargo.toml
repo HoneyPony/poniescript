@@ -9,6 +9,7 @@ edition = "2024"
 crate-type = ["staticlib", "rlib"]
 
 [dependencies]
+poni-rt-macros = { version = "0.1.0", path = "../poni-rt-macros" }
 
 [features]
 # Use this for the runtime to define a main() function, which initializes

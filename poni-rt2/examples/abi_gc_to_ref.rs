@@ -5,6 +5,9 @@ use poni_rt2::gc::*;
 
 struct MyClass {}
 unsafe impl abi::HasHeader for MyClass {}
+impl Trace for MyClass {
+    fn visit(&self, _collector: &mut Collector) {}
+}
 
 impl abi::AsScript for MyClass { const TYPE_NAME: &'static str = "MyClass"; }
 
