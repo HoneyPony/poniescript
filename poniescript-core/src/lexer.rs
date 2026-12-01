@@ -35,7 +35,7 @@ pub enum Tok {
 
 	RightArrow,
 
-	Identifier, StringSimple, WholeNumber, DecimalNumber,
+	Identifier, StringSimple, WholeNumber, DecimalNumber, Char,
 
 	And, Class, Else, False, Fun, For, If, In, Null, Or,
 	Return, Super, KeySelf, True, Using, Var, Let, While,
@@ -367,6 +367,44 @@ impl Lexer {
 		return self.mk_token_res(db, Tok::StringSimple);
 	}
 
+	fn character(&mut self, db: &mut Db) -> std::io::Result<Token> {
+		let next = self.advance(db)?;
+		// TODO: How to incorporate 'the_char' into codegen? For now I guess we just dump the thing as a C literal... a bit weird...
+		let _the_char = if next == '\\' {
+			let which = self.advance(db)?;
+			match which {
+				'n' => b'\n',
+				'r' => b'\r',
+				't' => b'\t',
+				_ => {
+					// TODO: Unify escape characters between strings and chars
+					self.error(db, format!("Unknown escape character '{}'", which));
+					b' '
+				}
+			}
+		}
+		else {
+			if next.is_ascii() {
+				next as u8 // I would like to do this with a pattern match but can't find a way...
+			}
+			else {
+				b' '
+			}
+		};
+
+		if self.at_eof {
+			self.error(db, "Unterminated character literal".into());
+		}
+		else {
+			let next = self.advance(db)?;
+			if next != '\'' {
+				self.error(db, format!("Unexpected character '{}' in char literal", next));
+			}
+		}
+
+		Ok(self.mk_token(db, Tok::Char))
+	}
+
 	fn ident(&mut self, db: &mut Db) -> std::io::Result<Token> {
 		// The dummy next char at eof will terminate this automatically.
 		while is_ident(self.peek()) { self.advance(db)?; }
@@ -600,6 +638,7 @@ impl Lexer {
 			'"' => {
 				return self.string(db);
 			},
+			'\'' => return self.character(db),
 
 			'a'..='z' | 'A'..='Z' | '_' => {
 				return self.ident(db);

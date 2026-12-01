@@ -469,8 +469,8 @@ impl<'b> Parser<'b> {
 		//let number = expected!(self, Tok::Number, "number literal")?;
 
 		// If we're at a single dot, followed by a number, we want to consume
-		// the dot and the number.
-		if self.match_(Tok::Dot)?.is_some() {
+		// the dot and the number. (This doesn't apply to Char)
+		if matches!(number.typ, Tok::WholeNumber) && self.match_(Tok::Dot)?.is_some() {
 			// If there's no number, that's also fine, e.g. 1. => 1.0.
 			// Find a tail if there is one.
 			let concat = match self.match_(Tok::WholeNumber)? {
@@ -886,7 +886,7 @@ impl<'b> Parser<'b> {
 	/// called by extended_atom().
 	fn atom(&mut self) -> Result<ExprId> {
 		match self.peek_typ() {
-			Tok::DecimalNumber | Tok::WholeNumber => {
+			Tok::DecimalNumber | Tok::WholeNumber | Tok::Char => {
 				self.number()
 			},
 

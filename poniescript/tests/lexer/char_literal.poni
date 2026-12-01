@@ -1,0 +1,6 @@
+fun init() {
+    var x = 'a';
+    var s = "baa";
+    print(x == s[1]); //! true
+    print(x == s[0]); //! false
+}
