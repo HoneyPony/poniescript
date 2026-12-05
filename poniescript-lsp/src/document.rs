@@ -5,7 +5,7 @@ use tower_lsp::lsp_types::{Diagnostic, DiagnosticSeverity, Position, Range, Url}
 use poniescript_core::{
     Args, binder, db::*, glue, init_ordering, module::{self}, source::*, typecheck
 };
-use poni_arena::IndexCell;
+use poni_arena::{ArenaKey, IndexCell};
 
 use crate::{inlay_hint::{compute_inlay_hint_cache, InlayHintCache}, LspArgs};
 
@@ -42,6 +42,8 @@ fn parse_all_modules(ast: &mut Ast, db: &mut Db, doc_map: &mut HashMap<SourceId,
         id_to_url_map.insert(source_id, doc.url.clone());
 
         doc_map.insert(source_id, doc.clone());
+
+        eprintln!("parsing source {} - {}", source_id.to_index(), doc.url);
 
         match glue::parser::parse_import_2(ast, db, source_id) {
             Ok(_) => {},

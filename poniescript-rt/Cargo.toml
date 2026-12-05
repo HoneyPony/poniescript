@@ -15,3 +15,4 @@ poniescript-gc = { path = "../poniescript-gc" }
 # Use this for the runtime to define a main() function, which initializes
 # the PonieScript script and calls into it.
 entry = []
+default = ["entry"]

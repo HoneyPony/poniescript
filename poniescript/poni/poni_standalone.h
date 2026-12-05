@@ -18,7 +18,7 @@ void poni_init_globals(struct poni_gc_context *ctx);
 void poni_init(struct poni_gc_context *ctx);
 
 int
-main(int argc, char **argv) {
+not_main(int argc, char **argv) {
 	struct poni_gc_handle *gc_handle = poni_gc_spawn();
 	struct poni_gc_context *ctx = poni_gc_create_context_for_existing(gc_handle);
 
