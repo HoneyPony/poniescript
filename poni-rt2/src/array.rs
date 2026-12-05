@@ -1,4 +1,4 @@
-use std::{mem::MaybeUninit, sync::atomic::{AtomicI64, AtomicU64, Ordering}};
+use std::{mem::MaybeUninit, ops::Index, sync::atomic::{AtomicI64, AtomicU64, Ordering}};
 
 use crate::object::ObjectHeader;
 
@@ -25,4 +25,19 @@ impl<T> Array<T> {
     pub fn length(&self) -> i64 { self.header.len.load(Ordering::Relaxed) }
     #[inline(always)]
     pub fn capacity(&self) -> i64 { self.header.cap }
+
+    #[inline]
+    pub fn get(&self, idx: i64) -> &T {
+        assert!(idx >= 0 && idx < self.length());
+        // SAFETY: The length field may only refer to initialized objects.
+        unsafe { self.elems[idx as usize].assume_init_ref() }
+    }
+}
+
+impl<T> Index<i64> for Array<T> {
+    type Output = T;
+
+    fn index(&self, index: i64) -> &Self::Output {
+        self.get(index)
+    }
 }
