@@ -428,6 +428,8 @@ pub struct Db {
 	/// The list of globals. The initializer ordering pass will sort them.
 	pub globals: Vec<VarId>,
 
+	pub masked_functions: Vec<FunId>,
+
 	prop_str: StrProperties,
 	prop_array: ArrayProperties,
 }
@@ -559,6 +561,8 @@ impl Db {
 			},
 
 			globals: Vec::new(),
+
+			masked_functions: Vec::new(),
 
 			prop_array: ArrayProperties { length: VarId::invalid(), length_key: StrId::invalid() }
 		} };

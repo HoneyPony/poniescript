@@ -357,6 +357,8 @@ impl<'b> Parser<'b> {
         expected!(self, GlueTok::RightParen, "')' after PONI_ABI")?;
         expected!(self, GlueTok::RightParen, "')' after parameter list")?;
 
+        let is_masked = self.match_(GlueTok::AnnotateDontDefine)?.is_some();
+
         let fun_name = match name_override {
             Some(name) => {
                 // Chop off the quotes around the name
@@ -386,6 +388,11 @@ impl<'b> Parser<'b> {
             location,
             doc_comment,
         });
+        
+        if is_masked {
+            eprintln!("masked function: {}", self.db.get(fun_name));
+            self.db.masked_functions.push(fun);
+        }
 
         for param in params_for_fun {
             self.db.get_mut(param).param_for = Some(fun);
@@ -429,6 +436,14 @@ impl<'b> Parser<'b> {
             let inner = self.c_type()?;
             expected!(self, GlueTok::RightParen, "')' after type name")?;
             return Ok(self.db.put_type(Type::ArrayOf(inner)));
+        }
+
+        if self.match_(GlueTok::AnnotateDynArray)?.is_some() {
+            expected!(self, GlueTok::LeftParen, "'(' after PS_ARRAY")?;
+            let inner = self.c_type()?;
+            expected!(self, GlueTok::RightParen, "')' after type name")?;
+            let arr_ty = self.db.put_type(Type::ArrayOf(inner));
+            return Ok(self.db.put_type(Type::DynArrayOf(inner, arr_ty)));
         }
 
         let id = expected!(self, GlueTok::Identifier, "C type expression")?;

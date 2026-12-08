@@ -46,7 +46,9 @@ pub enum GlueTok {
 	AnnotateAbi,
 	AnnotateOption,
 	AnnotateArray,
+	AnnotateDynArray,
 	AnnotateDefineItself,
+	AnnotateDontDefine,
 
     Struct, Void, 
 
@@ -78,7 +80,10 @@ pub fn build_key_lookup_map(db: &mut Db) -> FxHashMap<StrId, GlueTok> {
     add("PS_MEMBER", GlueTok::AnnotateMember);
 	add("PS_OPTION", GlueTok::AnnotateOption);
 	add("PS_ARRAY",  GlueTok::AnnotateArray);
+	add("PS_DYN_ARRAY",  GlueTok::AnnotateDynArray);
 	add("PS_WILL_DEFINE_ITSELF", GlueTok::AnnotateDefineItself);
+	add("PS_DONT_DEFINE", GlueTok::AnnotateDontDefine);
+	//add("PS_WILL_DEFINE_ITSELF2", GlueTok::AnnotateDefineItself);
 	add("PONI_ABI"   , GlueTok::AnnotateAbi);
 	add("struct"   , GlueTok::Struct);
 

@@ -101,6 +101,9 @@ impl CodegenCoordinator {
 	}
 
 	fn compile_fun_declare(&mut self, fun: FunId, out: &mut CodegenOutputs) {
+		if self.db.masked_functions.contains(&fun) {
+			return;
+		}
 		let is_init = self.db.fun_init == Some(fun);
 
 		// Don't write declaration for the init() function.

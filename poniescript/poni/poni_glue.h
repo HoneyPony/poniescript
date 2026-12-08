@@ -83,9 +83,17 @@
 #define PS_ARRAY(inner_ty) void*
 
 /*
+ * Indicates that this is an DynArray[T]. Probably only works in parameter lists,
+ * currently.
+ */
+#define PS_DYN_ARRAY(inner_ty) void*
+
+/*
  * Wraps a definition and lets PonieScript see it but not the C compiler, because
  * it would conflict with the PonieScript-generated stub.
  */
 #define PS_WILL_DEFINE_ITSELF(x)
+
+#define PS_DONT_DEFINE
 
 #endif
