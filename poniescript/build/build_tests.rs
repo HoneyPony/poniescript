@@ -205,6 +205,10 @@ pub fn generate(tests_file: &mut File) {
 		("if/", "if_fun_calls"),
 		("if/", "if_with_prints"),
 
+		("if/", "if_elseif"),
+		("if/", "if_elseif_infer_left"),
+		("if/", "if_elseif_infer_right"),
+
 		("if/", "err_if_bad_condition"),
 		("if/", "err_if_incompat_types"),
 		("if/", "err_if_no_else_bad_type"),
@@ -232,6 +236,7 @@ pub fn generate(tests_file: &mut File) {
 		("lerp/", "tuple"),
 		("lerp/", "tuple_nest"),
 
+		("lexer/", "char_literal"),
 		("lexer/", "color_literal"),
 		("lexer/", "err_unterminated_string"),
 		("lexer/", "string_lit_basic_escapes"),
@@ -279,6 +284,7 @@ pub fn generate(tests_file: &mut File) {
 
 		("parser/", "err_fun_missing_brace"),
 		("parser/", "err_missing_expr_paren"),
+		("parser/", "err_calls_without_commas"),
 		("parser/", "unary_prec"),
 		("parser/", "new_chain"),
 		("parser/", "long_chain"),
@@ -459,6 +465,9 @@ pub fn generate(tests_file: &mut File) {
 		("dynarray/", "builtin_all"),
 		("dynarray/", "builtin_clone_shallow"),
 		("dynarray/", "builtin_pop_or_panic"),
+		("dynarray/", "builtin_clear"),
+		("dynarray/", "dyn_of_dyn_optional"),
+		("dynarray/", "dyn_of_dyn_optional_promote"),
 
 		("array/", "array_nested_empty_lhs"),
 		("array/", "array_nested_empty_rhs"),
@@ -541,6 +550,10 @@ pub fn generate(tests_file: &mut File) {
 		("for/", "for_closed_nospace"),
 
 		("for/", "for_optfun"),
+
+		("sugar/", "class_member_equal_var"),
+		("sugar/", "class_member_equal_var_no_ident"),
+		("sugar/", "class_member_equal_var_ty_mismatch"),
 	];
 
 	let mut bt = BuiltTests {

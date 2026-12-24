@@ -9,6 +9,20 @@ class K {
 
 class V {}
 
+// class HashMap.<K, V>
+//     where K: {
+//         fun hash() -> int;
+//         fun eq(other: K) -> bool;
+//         fun clone_shallow() -> K;
+//     },
+//     V: {}
+
+// trait Hash { fun hash() -> int; }
+// trait Eq { fun eq(other: Self) -> bool; }
+// trait CloneShallow { fun clone_shallow() -> Self; }
+// trait CloneAsKey { fun clone_as_key() -> Self; }
+// impl.<T: CloneShallow> CloneAsKey for T { fun clone_as_key() -> Self { clone_shallow() } }
+
 class HashMap // [K: Hash + Eq + CloneShallow, V]
 {
     // Use a linked list as the most straightforward way to easily represent
@@ -63,7 +77,8 @@ class HashMap // [K: Hash + Eq + CloneShallow, V]
         }
     }
 
-    fun get_or_insert(k: K, f: fun() -> V) -> V {
+    // @private
+    fun get_or_insert_bucket(k: K, f: fun() -> V) -> Link {
         var h = k.hash() % links.length;
         var bucket = links[h];
         var parent: Link? = nil;
@@ -71,7 +86,7 @@ class HashMap // [K: Hash + Eq + CloneShallow, V]
         loop {
             let next = bucket else { break; };
 
-            if next.k.eq(k) { return next.v; }
+            if next.k.eq(k) { return next; }
 
             parent = next;
             bucket = next.next;
@@ -84,11 +99,28 @@ class HashMap // [K: Hash + Eq + CloneShallow, V]
         let parent = parent else {
             // nil parent => insert directly in array
             links[h] = entry;
-            return v;
+            entry.v = v;
+            return entry;
         };
 
         parent.next = entry;
-        return v;
+        entry.v = v;
+        return entry;
+    }
+
+    fun get_or_insert(k: K, f: fun() -> V) -> V {
+        let entry = get_or_insert_bucket(k, f);
+        entry.v
+    }
+
+    fun update(k: K, init: fun() -> V, update: fun(V) -> V) -> V {
+        let link = get_or_insert_bucket(k, init);
+        link.v = update(link.v);
+        link.v
+
+        // usage example:
+        // map<int, float>
+        // map.update(item_id, || 0, |exp| exp + 0.2)
     }
 
     fun remove(k: K) -> bool {

@@ -1041,9 +1041,13 @@ impl Db {
 			self.builtin_methods.insert((all, dynarray_ty),
 				Arc::clone(&self.builtin_method_table.dynarray_all));
 
-			let all = self.put_str("clone_shallow");
-			self.builtin_methods.insert((all, dynarray_ty),
+			let clone_shallow = self.put_str("clone_shallow");
+			self.builtin_methods.insert((clone_shallow, dynarray_ty),
 				Arc::clone(&self.builtin_method_table.dynarray_clone_shallow));
+
+			let clear = self.put_str("clear");
+			self.builtin_methods.insert((clear, dynarray_ty),
+				Arc::clone(&self.builtin_method_table.dynarray_clear));
 		}
 	}
 
@@ -1308,6 +1312,12 @@ impl Db {
 		};
 
 		return self.push(var);
+	}
+
+	pub fn new_var_temporary(&mut self, typ: TypId, initializer: Option<ExprId>) -> VarId {
+		// Temporary name: 'ftmp', i.e. frontend-tmp
+		let name = self.put_str("ftmp");
+		self.new_var(name, typ, false, None, None, None, None, initializer, self.synthetic(), None)
 	}
 
 	pub fn get_cname(&self, var: VarId) -> &'static str {
@@ -1778,7 +1788,11 @@ impl Db {
 				// All arrays use the same tag.
 				Type::ArrayOf(_) => { self.tag_cname_cache.insert(typ, "PONI_TAG_ARRAY"); },
 				// All dynamic arrays use the same tag. (?)
-				Type::DynArrayOf(..) => { self.tag_cname_cache.insert(typ, "PONI_TAG_DYNARRAY"); },
+				Type::DynArrayOf(..) => {
+					self.tag_cname_cache.insert(typ, "PONI_TAG_DYNARRAY");
+					// For the benefit of option types:
+					writeln!(self.tag_define_code, "#define PONI_TAG_TY{} PONI_TAG_DYNARRAY", typ.to_nonzero_usize()).unwrap();
+				},
 
 				Type::Fun(_) | Type::Class(_) => {
 					// This is very sad, but for now we'll just make their name

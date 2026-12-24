@@ -1,6 +1,7 @@
 use std::io;
 use std::sync::Arc;
 
+use bit_set::BitSet;
 use poni_arena::ArenaKey;
 use rustc_hash::FxHashMap;
 
@@ -115,6 +116,7 @@ pub struct Parser<'b> {
 	prev_doc_comment: Vec<Token>,
 
 	pub had_error: bool,
+	panic_mode: bool, // Whether we are currently skipping additional parse errors
 }
 
 pub enum ParseErr {
@@ -159,13 +161,15 @@ macro_rules! parse_error {
 		{
 			// For now, just eprintln()... TODO Implement error handling system
 			$parser.had_error = true;
-
+			
 			if $parser.should_report_errors() {
 				$parser.db.report_error(Error::simple(
 					format!($($arg)*),
 					$parser.current.location.clone()
 				)) 
 			}
+
+			$parser.panic_mode = true;
 		}
     };
 }
@@ -281,6 +285,7 @@ impl<'b> Parser<'b> {
 			},
 
 			had_error: false,
+			panic_mode: false,
 		};
 
 		// Prime the parser with the first token in the file (and collect
@@ -304,7 +309,7 @@ impl<'b> Parser<'b> {
 		// TODO: panic mode, etc
 
 		// Don't report parse errors if the lexer has an error
-		!self.lexer.had_error
+		!self.lexer.had_error && !self.panic_mode
 	}
 
 	fn push_scope(&mut self) {
@@ -433,6 +438,11 @@ impl<'b> Parser<'b> {
 			}
 		};
 
+		if matches!(self.current.typ, Tok::Semicolon) {
+			// For now, reset panic mode on semicolons...
+			self.panic_mode = false;
+		}
+
 		Ok(std::mem::replace(&mut self.current, next))
 	}
 
@@ -459,8 +469,8 @@ impl<'b> Parser<'b> {
 		//let number = expected!(self, Tok::Number, "number literal")?;
 
 		// If we're at a single dot, followed by a number, we want to consume
-		// the dot and the number.
-		if self.match_(Tok::Dot)?.is_some() {
+		// the dot and the number. (This doesn't apply to Char)
+		if matches!(number.typ, Tok::WholeNumber) && self.match_(Tok::Dot)?.is_some() {
 			// If there's no number, that's also fine, e.g. 1. => 1.0.
 			// Find a tail if there is one.
 			let concat = match self.match_(Tok::WholeNumber)? {
@@ -489,9 +499,7 @@ impl<'b> Parser<'b> {
 		while !self.at(Tok::RightParen) && !self.is_at_end() {
 			args.push(self.expression()?);
 
-			// TODO: Make sure we require a Comma after every param but the
-			// last.
-			self.match_(Tok::Comma)?;
+			self.eat_comma(Tok::RightParen)?;
 			arg_boundaries.push((self.current.location.offset - location.offset) as u32);
 		}
 
@@ -558,6 +566,18 @@ impl<'b> Parser<'b> {
 		}
 	}
 
+	fn id_to_expr_in_cur_scope(&mut self, ident: Token) -> Expr {
+		match self.scope_lookup(ident.lexeme) {
+			ScopeEntry::Var(identity) => Expr::mk_variable(ident.location.clone(), identity),
+			ScopeEntry::Fun(identity) =>
+				Expr::mk_funcapture(ident.location.clone(), ident.location.clone(), identity, self.db.types.unassigned, None),
+			ScopeEntry::Class(_) => {
+				todo!("what to do when a class is referenced directly. Perhaps a ClassCapture?");
+			}
+			ScopeEntry::None => Expr::mk_unbound(ident.location.clone(), ident),
+		}
+	}
+
 	fn expr_ident(&mut self) -> Result<ExprId> {
 		let location = self.start();
 		let ident = expected!(self, Tok::Identifier, "identifier")?;
@@ -569,15 +589,7 @@ impl<'b> Parser<'b> {
 
 		// In the future, if we see a dot or a (), we might generate a getter/setter/call.
 		// For now, we just generate either a Variable or some unbound name.
-		let expr = match self.scope_lookup(ident.lexeme) {
-			ScopeEntry::Var(identity) => Expr::mk_variable(ident.location.clone(), identity),
-			ScopeEntry::Fun(identity) =>
-				Expr::mk_funcapture(ident.location.clone(), ident.location.clone(), identity, self.db.types.unassigned, None),
-			ScopeEntry::Class(_) => {
-				todo!("what to do when a class is referenced directly. Perhaps a ClassCapture?");
-			}
-			ScopeEntry::None => Expr::mk_unbound(ident.location.clone(), ident),
-		};
+		let expr = self.id_to_expr_in_cur_scope(ident);
 
 		if matches_assign(self.current.typ) {
 			let op = self.advance()?;
@@ -620,7 +632,7 @@ impl<'b> Parser<'b> {
 		while !self.at(Tok::RightParen) && !self.is_at_end() {
 			let expr = self.expression()?;
 			exprs.push(expr);
-			self.match_(Tok::Comma)?;
+			self.eat_comma(Tok::RightParen)?;
 		}
 
 		expected!(self, Tok::RightParen, "')' after '{kind}' arguments")?;
@@ -803,7 +815,7 @@ impl<'b> Parser<'b> {
 		if self.is_at_end() { return Ok(()); }
 		if self.match_(Tok::Comma)?.is_some() { return Ok(()); }
 
-		got!(self, "','");
+		got!(self, "Expected ','");
 	}
 
 	/// Parses a 'new' expression, e.g. new Example {}
@@ -827,9 +839,17 @@ impl<'b> Parser<'b> {
 		while !self.at(Tok::RightBrace) && !self.is_at_end() {
 			let location = self.start();
 			let ident = expected!(self, Tok::Identifier, "identifier inside 'new' block")?;
-			expected_after!(self, Tok::Colon, ident, "':' after member name")?;
 
-			let value = self.expression()?;
+			let value = if self.at(Tok::Comma) || self.at(Tok::RightBrace) {
+				// Desugar to varname: varname
+				let expr = self.id_to_expr_in_cur_scope(ident.clone());
+				self.ast.exprs.push(expr)
+			}
+			else {
+				expected_after!(self, Tok::Colon, ident, "':' after member name")?;
+				self.expression()?
+			};
+			
 			initializers.push(NewInitElem { var: self.db.var_unassigned, ident, value, location: self.end(location) });
 
 			self.eat_comma(Tok::RightBrace)?;
@@ -866,7 +886,7 @@ impl<'b> Parser<'b> {
 	/// called by extended_atom().
 	fn atom(&mut self) -> Result<ExprId> {
 		match self.peek_typ() {
-			Tok::DecimalNumber | Tok::WholeNumber => {
+			Tok::DecimalNumber | Tok::WholeNumber | Tok::Char => {
 				self.number()
 			},
 
@@ -1108,9 +1128,7 @@ impl<'b> Parser<'b> {
 					while !self.at(Tok::RightParen) && !self.is_at_end() {
 						args.push(self.expression()?);
 
-						// TODO: Make sure we require a Comma after every param but the
-						// last.
-						self.match_(Tok::Comma)?;
+						self.eat_comma(Tok::RightParen)?;
 						arg_boundaries.push((self.current.location.offset - location.offset) as u32);
 					}
 
@@ -1454,9 +1472,7 @@ impl<'b> Parser<'b> {
 					let next_ty = self.typ()?;
 
 					sig.parameters.push(next_ty);
-
-					// TODO: Expect comma or rightparen
-					self.match_(Tok::Comma)?;
+					self.eat_comma(Tok::RightParen)?;
 				}
 
 				expected!(self, Tok::RightParen, "')' after parameter list for fun type")?;
@@ -1669,16 +1685,18 @@ impl<'b> Parser<'b> {
 		}
 	}
 
-	fn parameter(&mut self, require_type: bool) -> Result<VarId> {
+	/// Parses a parameter. Returns the VarId for the created parameter, plus a boolean representing
+	/// if it was untyped (had no explicit : type annotation).
+	fn parameter(&mut self, require_type: bool) -> Result<(VarId, bool)> {
 		let name = expected!(self, Tok::Identifier, "parameter name")?;
 		
 		// Or branch handles case where we don't require the type but there is one anyway
-		let typ = if require_type || self.at(Tok::Colon) {
+		let (typ, untyped) = if require_type || self.at(Tok::Colon) {
 			expected!(self, Tok::Colon, "':' after parameter name")?;
-			self.typ()?
+			(self.typ()?, false)
 		}
 		else {
-			self.db.types.unassigned
+			(self.db.types.unassigned, true)
 		};
 
 		let name_str = name.lexeme;
@@ -1693,7 +1711,7 @@ impl<'b> Parser<'b> {
 		self.fun_vars.push(identity);
 		self.scope_put_entry(name_str, ScopeEntry::Var(identity), true);
 
-		Ok(identity)
+		Ok((identity, untyped))
 	}
 
 	fn fun_declaration(&mut self, require_name: bool, add_to_parser: bool, parse_lambda: bool) -> Result<(FunDeclare, ClosureId)> {
@@ -1738,11 +1756,18 @@ impl<'b> Parser<'b> {
 		self.push_scope();
 
 		let mut parameters = vec![];
+		let mut untyped_parameters = BitSet::new();
+		let mut untyped_parameter_idx = 0;
 
 		while !self.at(end_tok) && !self.is_at_end() {
 			// Require parameters to have explicit types if we're in a fun() style declarator, but
 			// not in a || style declarator.
-			parameters.push(self.parameter(!parse_lambda)?);
+			let (param, untyped) = self.parameter(!parse_lambda)?;
+			parameters.push(param);
+			if untyped {
+				untyped_parameters.insert(untyped_parameter_idx);
+			}
+			untyped_parameter_idx += 1;
 
 			// NOTE: Right now, this means you can have a trailing comma
 			// in a parameter list. That might be fine though -- trailing commas
@@ -1757,6 +1782,9 @@ impl<'b> Parser<'b> {
 		else {
 			expected!(self, Tok::RightParen, "')' after function parameter list")?;
 		}
+
+		// For the language server
+		let ret_boundary = (self.current.location.offset - location.offset) as u32;
 		
 		let fun_location = self.end(location.clone());
 
@@ -1772,6 +1800,12 @@ impl<'b> Parser<'b> {
 			return_type = self.typ()?;
 			expect_braces = true;
 		}
+
+		// The return type of the function is untyped if expect_braces is false. 
+		// Use the bit set for untyped params, but treat the return type as the (params.len()'nth)
+		// param, so we don't need additional variables. (And, as usual, for the common case where
+		// everything in a function is typed, the bit set will have nothing set).
+		if !expect_braces { untyped_parameters.insert(parameters.len()); }
 
 		// For now, the function body MUST be a block. But, we can change it
 		// to be a single expression, likely we other syntax, later.
@@ -1856,7 +1890,7 @@ impl<'b> Parser<'b> {
 			}
 		}
 
-		Ok((Expr::new_fundeclare(self.end(location), identity, value, self.db.types.unassigned),
+		Ok((Expr::new_fundeclare(self.end(location), identity, value, self.db.types.unassigned, untyped_parameters, ret_boundary),
 		// We need the own closure ID for the function so we can backpatch
 		// its parent_class.
 			closure))

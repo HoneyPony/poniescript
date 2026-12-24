@@ -13,6 +13,11 @@ impl PsObject {
     pub fn from_type_id(id: u64) -> Self {
         Self { header: id.into() }
     }
+
+    #[inline(always)]
+    pub fn type_id(&self) -> u64 {
+        self.header.load(Ordering::Relaxed)
+    }
 }
 
 pub trait HasPsType {
@@ -29,12 +34,28 @@ pub struct Gp<T: HasPsHeader> {
     inner: AtomicPtr<T>
 }
 
+impl<T: HasPsType + HasPsHeader> HasPsType for Gp<T> {
+    const TYP: u64 = T::TYP;
+}
+
 #[repr(transparent)]
 pub struct GpMaybe<T: HasPsHeader> {
     inner: AtomicPtr<T>
 }
 
 impl<T: HasPsHeader> GpMaybe<T> {
+    #[inline(always)]
+    pub fn none() -> GpMaybe<T> { Self::new(None) }
+
+    pub fn new(ptr: Option<Gp<T>>) -> GpMaybe<T> {
+        match ptr {
+            Some(ptr) => GpMaybe {
+                inner: ptr.inner
+            },
+            None => GpMaybe { inner: AtomicPtr::new(std::ptr::null_mut()) }
+        }
+    }
+
     pub fn get_inner(&self) -> Option<&T> {
         unsafe {
             let ptr = self.inner.load(Ordering::Relaxed);

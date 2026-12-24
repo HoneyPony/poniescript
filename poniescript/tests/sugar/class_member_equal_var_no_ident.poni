@@ -1,0 +1,11 @@
+class Horse {
+    var name: StrBuf;
+    var pos: vec2i;
+}
+
+fun horse() -> Horse {
+    let name: StrBuf = "Apple";
+    // let pos = (1, 2);
+    // TODO: Consider making these error messages a bit more informative.
+    new Horse { name, pos } //? Unknown identifier 'pos'
+}

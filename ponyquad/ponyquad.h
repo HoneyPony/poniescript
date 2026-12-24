@@ -65,10 +65,18 @@ struct sound {
     char opaque[64];
 };
 
+PS_CLASS("StringLoader")
+struct string_loader {
+    ps_object header;
+
+    char opaque[64];
+};
+
 PS_FUN() struct sound* load_sound(PONI_ABI(ps_strbuf *path));
 PS_FUN() void play_sound_once(PONI_ABI(struct sound *sound));
 PS_FUN() void play_sound_looping(PONI_ABI(struct sound *sound));
 PS_FUN("stop_sound") void pq_stop_sound(PONI_ABI(struct sound *sound));
+PS_FUN("set_sound_volume") void pq_set_sound_volume(PONI_ABI(struct sound *sound, ps_float volume));
 PS_FUN("is_sound_loaded") ps_bool pq_is_sound_loaded(PONI_ABI(struct sound *sound));
 
 PS_FUN() struct font* load_font(PONI_ABI(ps_strbuf *path));
@@ -85,12 +93,15 @@ PS_FUN() ps_vec3 measure_text_font(PONI_ABI(ps_strbuf *text, struct font *font, 
 PS_FUN() ps_vec3 measure_text_fonts(PONI_ABI(ps_strbuf *text, struct font *font, ps_float size, ps_float scale));
 
 PS_FUN("is_font_loaded") ps_bool pq_is_font_loaded(PONI_ABI(struct font* font));
+PS_FUN("set_font_filter_mode") void pq_set_font_filter_mode(PONI_ABI(struct font* font, ps_int mode));
 
 PS_FUN() void set_camera(PONI_ABI(struct camera2d *camera));
 PS_FUN() void set_default_camera(PONI_ABI());
 
 PS_FUN() struct texture2d* load_texture(PONI_ABI(ps_strbuf *path));
 PS_FUN() void draw_texture(PONI_ABI(struct texture2d* texture, ps_vec2 position, ps_vec4 color));
+PS_FUN() void draw_texture_flip(PONI_ABI(struct texture2d *texture, ps_vec2 position, ps_bool flip_h, ps_bool flip_v, ps_vec4 color));
+PS_FUN() void draw_texture_flip_frame(PONI_ABI(struct texture2d *texture, ps_vec2 position, ps_bool flip_h, ps_bool flip_v, ps_vec4 frame, ps_vec4 color));
 PS_FUN() void draw_texture_rot(PONI_ABI(struct texture2d* texture, ps_vec2 position, ps_float rotation, ps_vec4 color));
 PS_FUN() void draw_texture_rot_scale(PONI_ABI(struct texture2d* texture, ps_vec2 position, ps_float rotation, ps_float scale, ps_vec4 color));
 
@@ -150,8 +161,14 @@ PS_FUN("atan2") ps_float pq_atan2(PONI_ABI(ps_vec2 xy));
 /// TODO: Make this a PonieScript builtin.
 PS_FUN("pow") ps_float pq_pow(PONI_ABI(ps_float base, ps_float exp));
 
+PS_FUN("cos") ps_float pq_cos(PONI_ABI(ps_float theta));
+PS_FUN("sin") ps_float pq_sin(PONI_ABI(ps_float theta));
+
 /// Rounds a vec2 into a vec2i.
 PS_FUN("round2") ps_vec2i pq_round2(PONI_ABI(ps_vec2 v));
+
+/// Rounds a float into an int.
+PS_FUN("round") ps_int pq_round(PONI_ABI(ps_float f));
 
 /// Floors a float into an int.
 PS_FUN("floor") ps_int pq_floor(PONI_ABI(ps_float f));
@@ -169,5 +186,32 @@ PS_FUN("seed_random_with_time") void pq_seed_random_with_time(PONI_ABI());
 /// Inclusive range
 PS_FUN("randi_range") ps_int pq_randi_range(PONI_ABI(ps_int low, ps_int high));
 PS_FUN("randf_range") ps_float pq_randf_range(PONI_ABI(ps_float low, ps_float high));
+
+PS_CLASS("Map")
+struct pq_map {
+    ps_object header;
+
+    char opaque[400];
+};
+
+PS_FUN() struct string_loader* load_string(PONI_ABI(ps_strbuf *path));
+PS_FUN() PS_OPTION(ps_strbuf*) get_loaded_string(PONI_ABI(struct string_loader *loader));
+PS_WILL_DEFINE_ITSELF(PS_FUN("load_map") PS_OPTION(struct pq_map*) pq_load_map(PONI_ABI(ps_strbuf *data, PS_ARRAY(ps_strbuf*) tex_name, PS_ARRAY(struct texture2d*) tex_value));)
+PS_WILL_DEFINE_ITSELF(PS_FUN("load_map_with_tilesets") PS_OPTION(struct pq_map*) pq_load_map_with_tilesets(PONI_ABI(ps_strbuf *data,
+    PS_ARRAY(ps_strbuf*) tex_name, PS_ARRAY(struct texture2d*) tex_value,
+    PS_ARRAY(ps_strbuf*) tileset_names, PS_ARRAY(ps_strbuf*) tileset_contents
+));)
+PS_FUN("draw_map") void pq_draw_map(PONI_ABI(struct pq_map *map, ps_strbuf *layer, ps_vec4 dest));
+PS_FUN("get_tile_map_size") ps_vec2i pq_get_tile_map_size(PONI_ABI(struct pq_map *map));
+PS_FUN("get_tile_map_tile") ps_int pq_get_tile_map_tile(PONI_ABI(struct pq_map *map, ps_strbuf *layer, ps_vec2i coord));
+PS_FUN("set_tile_map_tile") ps_bool pq_set_tile_map_tile(PONI_ABI(struct pq_map *map, ps_strbuf *layer, ps_vec2i coord, ps_int new_id));
+PS_FUN("remove_tile_map_tile") ps_bool pq_remove_tile_map_tile(PONI_ABI(struct pq_map *map, ps_strbuf *layer, ps_vec2i coord));
+
+PS_FUN("tiledobj_get_count") ps_int pq_tiledobj_get_count(PONI_ABI(struct pq_map *map, ps_strbuf *layer));
+PS_FUN("tiledobj_get_property_float") ps_float pq_tiledobj_get_property_float(PONI_ABI(struct pq_map *map, ps_strbuf *layer, ps_int index, ps_strbuf *property));
+PS_FUN("tiledobj_get_property_int") ps_int pq_tiledobj_get_property_int(PONI_ABI(struct pq_map *map, ps_strbuf *layer, ps_int index, ps_strbuf *property));
+PS_FUN("tiledobj_get_tile_id") ps_int pq_tiledobj_get_tile_id(PONI_ABI(struct pq_map *map, ps_strbuf *layer, ps_int index));
+PS_FUN("tiledobj_get_position") ps_vec2 pq_tiledobj_get_position(PONI_ABI(struct pq_map *map, ps_strbuf *layer, ps_int index));
+PS_FUN("tiledobj_get_text") PS_OPTION(ps_strbuf*) pq_tiledobj_get_text(PONI_ABI(struct pq_map *map, ps_strbuf *layer, ps_int index));
 
 #endif
