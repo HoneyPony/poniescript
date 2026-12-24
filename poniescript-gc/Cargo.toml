@@ -13,5 +13,5 @@ single-threaded = []
 
 [dependencies]
 env_logger = "0.11.8"
-log = "0.4.28"
+log.workspace = true
 mimalloc = { version = "0.1.48", optional = true }

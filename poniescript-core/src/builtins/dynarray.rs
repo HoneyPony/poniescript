@@ -1,6 +1,4 @@
 use crate::db::*;
-use crate::codegen::*;
-use crate::define_val;
 use crate::expr::BuiltinCall;
 use crate::expr::Sig;
 use crate::inf_writeln;
@@ -17,7 +15,7 @@ impl BuiltinMethod for DynarrayPush {
             _ => unreachable!()
         }
     }
-
+/*
     fn compile(
         &self,
         codegen: &mut Codegen,
@@ -64,6 +62,7 @@ impl BuiltinMethod for DynarrayPush {
         
         Val::Void.typed(codegen.db.types.void, None)
     }
+*/
 }
 
 pub struct DynarrayAny {
@@ -90,7 +89,7 @@ impl BuiltinMethod for DynarrayAny {
             _ => unreachable!()
         }
     }
-
+/*
     fn compile(
         &self,
         codegen: &mut Codegen,
@@ -139,6 +138,7 @@ impl BuiltinMethod for DynarrayAny {
         
         val
     }
+*/
 }
 
 pub struct DynarrayCloneShallow;
@@ -153,7 +153,7 @@ impl BuiltinMethod for DynarrayCloneShallow {
             _ => unreachable!()
         }
     }
-
+/*
     fn compile(
         &self,
         codegen: &mut Codegen,
@@ -216,6 +216,7 @@ impl BuiltinMethod for DynarrayCloneShallow {
         
         val
     }
+*/
 }
 
 pub struct DynarrayPopOrPanic;
@@ -228,7 +229,7 @@ impl BuiltinMethod for DynarrayPopOrPanic {
             _ => unreachable!()
         }
     }
-
+/*
     fn compile(
         &self,
         codegen: &mut Codegen,
@@ -270,6 +271,7 @@ impl BuiltinMethod for DynarrayPopOrPanic {
         
         val
     }
+*/
 }
 
 pub struct DynarrayClear;
@@ -282,7 +284,7 @@ impl BuiltinMethod for DynarrayClear {
             _ => unreachable!()
         }
     }
-
+/*
     fn compile(
         &self,
         codegen: &mut Codegen,
@@ -302,4 +304,5 @@ impl BuiltinMethod for DynarrayClear {
         
         codegen.new_val_typed(codegen.db.types.void)
     }
+*/
 }

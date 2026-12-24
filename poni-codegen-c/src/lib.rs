@@ -5,14 +5,14 @@ use std::fs::File;
 use std::io::Write;
 
 use poni_arena::ArenaKey;
-use crate::expr::ImportKind;
-use crate::{db::*, Args};
-use crate::typ::Type;
+use poniescript_core::expr::ImportKind;
+use poniescript_core::{db::*, Args};
+use poniescript_core::typ::Type;
 
 use std::io::BufWriter;
 use std::sync::{Arc, Mutex};
 
-use crate::{inf_write, inf_writeln};
+use poniescript_core::{inf_write, inf_writeln};
 
 pub use single_codegen::*;
 

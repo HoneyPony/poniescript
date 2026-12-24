@@ -1,5 +1,5 @@
 use poniescript_core::{
-    Args, binder, closure_convert, codegen, db::{self, *}, dead_code, glue, init_ordering, module, pretty_print, typecheck
+    Args, binder, closure_convert, db::{self, *}, dead_code, glue, init_ordering, module, pretty_print, typecheck
 };
 
 use mimalloc::MiMalloc;
@@ -450,7 +450,7 @@ fn main() {
 	// the Db
 	let db = Box::leak(Box::new(db));
 
-	if let Err(err) = codegen::codegen(&args, db, ast, writers) {
+	if let Err(err) = poni_codegen_c::codegen(&args, db, ast, writers) {
 		eprintln!("Unable to write output file: {err}");
 		exit(6);
 	}

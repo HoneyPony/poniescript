@@ -5,8 +5,9 @@ edition = "2021"
 build = "build/main.rs"
 
 [dependencies]
-poniescript-core = { path = "../poniescript-core" }
-poniescript-rt = { path = "../poniescript-rt" }
+poniescript-core.workspace = true
+poniescript-rt.workspace = true
+poni-codegen-c.workspace = true
 mimalloc = "0.1.47"
 clap = { workspace = true }
 env_logger = { version = "0.11.8", optional = true }

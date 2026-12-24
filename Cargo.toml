@@ -9,14 +9,24 @@ members = [
     "poni-build-cli",
     "poni-doc",
     "poni-doc-cli",
+    "poni-codegen-c",
+    "poni-codegen-inkwell",
     "poni-arena",
     "ponyquad",
-    "ponyquad-hot-host"
+    "ponyquad-hot-host",
 ]
 #, "poniescript-gc-benchmark"]
 
 [workspace.dependencies]
 clap = { version = "4.5.8", features = ["derive"] }
+ufmt = { version = "0.2.0", features = ["std"] }
+log = "0.4.29"
+rustc-hash = "2.0.0"
+poniescript-core = { path = "./poniescript-core" }
+poniescript-rt = { path = "./poniescript-rt" }
+poni-codegen-c = { path = "./poni-codegen-c" }
+poni-codegen-inkwell = { path = "./poni-codegen-inkwell" }
+poni-arena = { path = "./poni-arena" }
 
 [profile.release]
 lto = true

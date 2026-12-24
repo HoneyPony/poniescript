@@ -5,8 +5,6 @@ use std::sync::Arc;
 use std::sync::RwLock;
 
 use crate::builtins::BuiltinMethodTable;
-use crate::codegen::TypedVal;
-use crate::codegen::Codegen;
 use crate::error::Error;
 use crate::expr::BuiltinCall;
 // Import relevant things.
@@ -241,6 +239,8 @@ pub trait BuiltinMethod {
 	/// of this method and the parameters for it.
 	fn get_types(&self, db: &mut Db, self_ty: TypId) -> (TypId, Vec<TypId>);
 
+	// TODO: Reimplement this for the newer codegen backends.
+	/*
 	fn compile(&self,
 		codegen: &mut Codegen,
 		ast_node: &BuiltinCall,
@@ -249,6 +249,7 @@ pub trait BuiltinMethod {
 		arg_vals: Vec<TypedVal>,
 		into: &mut String
 	) -> TypedVal;
+	 */
 }
 
 impl<T: BuiltinMethod> BuiltinMethod for Arc<T> {
@@ -256,9 +257,9 @@ impl<T: BuiltinMethod> BuiltinMethod for Arc<T> {
 		self.as_ref().get_types(db, self_ty)
 	}
 
-	fn compile(&self, codegen: &mut Codegen, ast_node: &BuiltinCall, ast: &AstReadonly, self_val: TypedVal, arg_vals: Vec<TypedVal>, into: &mut String) -> TypedVal {
-		self.as_ref().compile(codegen, ast_node, ast, self_val, arg_vals, into)
-	}
+	//fn compile(&self, codegen: &mut Codegen, ast_node: &BuiltinCall, ast: &AstReadonly, self_val: TypedVal, arg_vals: Vec<TypedVal>, into: &mut String) -> TypedVal {
+	//	self.as_ref().compile(codegen, ast_node, ast, self_val, arg_vals, into)
+	//}
 }
 
 pub type BuiltinMethodPtr = Arc<dyn BuiltinMethod + Send + Sync>;

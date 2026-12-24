@@ -1,6 +1,4 @@
 use crate::db::*;
-use crate::codegen::*;
-use crate::define_val;
 use crate::expr::BuiltinCall;
 use crate::inf_writeln;
 use crate::inf_write;
@@ -15,7 +13,7 @@ impl BuiltinMethod for OptionUnwrap {
             _ => unreachable!()
         }
     }
-
+/*
     fn compile(
         &self,
         codegen: &mut Codegen,
@@ -44,6 +42,7 @@ impl BuiltinMethod for OptionUnwrap {
 
         codegen.tmp_to_used_val(val)
     }
+*/
 }
 
 pub struct OptionIsSome { pub invert: bool }
@@ -56,7 +55,7 @@ impl BuiltinMethod for OptionIsSome {
             _ => unreachable!()
         }
     }
-
+/*
     fn compile(
         &self,
         codegen: &mut Codegen,
@@ -85,4 +84,5 @@ impl BuiltinMethod for OptionIsSome {
         }
         val
     }
+*/
 }

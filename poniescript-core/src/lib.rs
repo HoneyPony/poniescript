@@ -9,13 +9,13 @@ pub mod lexer;
 pub mod module;
 pub mod parser;
 pub mod typecheck;
-pub mod codegen;
 pub mod error;
 pub mod binder;
 pub mod dead_code;
 pub mod init_ordering;
 pub mod glue;
 pub mod pretty_print;
+pub mod util;
 
 use std::path::PathBuf;
 

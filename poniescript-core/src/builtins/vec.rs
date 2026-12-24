@@ -1,6 +1,4 @@
 use crate::db::*;
-use crate::codegen::*;
-use crate::define_val;
 use crate::expr::BuiltinCall;
 use crate::expr::Sig;
 use crate::inf_writeln;
@@ -33,7 +31,7 @@ impl BuiltinMethod for VecMap {
             _ => unreachable!()
         }
     }
-
+/*
     fn compile(
         &self,
         codegen: &mut Codegen,
@@ -66,4 +64,5 @@ impl BuiltinMethod for VecMap {
 
         val
     }
+*/
 }

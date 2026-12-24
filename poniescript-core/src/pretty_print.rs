@@ -6,7 +6,7 @@
 
 use poni_arena::{ArenaKey, IndexCell};
 
-use crate::{codegen::Indenter, db::{Ast, AstAbstract, Db, ExprId, IdFuncs, StmtId}, expr::{ClassDeclare, Declare, FunDeclare}};
+use crate::{util::Indenter, db::{Ast, AstAbstract, Db, ExprId, IdFuncs, StmtId}, expr::{ClassDeclare, Declare, FunDeclare}};
 
 struct PrettyPrinter<'ad> {
     ast: &'ad Ast,
