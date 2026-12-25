@@ -7,7 +7,7 @@ build = "build/main.rs"
 [dependencies]
 poniescript-core.workspace = true
 poniescript-rt.workspace = true
-poni-codegen-c.workspace = true
+poni-codegen-inkwell.workspace = true
 mimalloc = "0.1.47"
 clap = { workspace = true }
 env_logger = { version = "0.11.8", optional = true }
