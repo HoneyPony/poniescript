@@ -19,7 +19,16 @@ enum ExprValue<'ctx> {
     Float(FloatValue<'ctx>),
     Ptr(PointerValue<'ctx>),
     Struct(PointerValue<'ctx>, StructInfo),
+    Reg(TypedReg<'ctx>),
     Void,
+}
+
+/// Represents a "register" of any PonieScript type, that can be allocated at will.
+/// Used for intermediate temporaries when we can't simply unilaterally build ExprValues.
+#[derive(Clone, Copy)]
+struct TypedReg<'ctx> {
+    allocation: PointerValue<'ctx>,
+    typ: TypId,
 }
 
 impl<'ctx> ExprValue<'ctx> {
@@ -27,6 +36,35 @@ impl<'ctx> ExprValue<'ctx> {
         match self {
            ExprValue::Int(v) => *v,
             _ => panic!("ICE: Unexpected non-integer value in codegen")
+        }
+    }
+
+    fn normalize(self, codegen: &'ctx Codegen) -> ExprValue<'ctx> {
+        if let ExprValue::Reg(reg) = self {
+            // Unwrap the reg depending on the type.
+            match codegen.db.get(reg.typ) {
+                Type::Int => {
+                    let val = codegen.builder.build_load(codegen.context.i64_type(), reg.allocation, llvm_name!("ldtmp"))
+                        .unwrap();
+                    return ExprValue::Int(val.into_int_value());
+                }
+                Type::Float => {
+                    let val = codegen.builder.build_load(codegen.context.f64_type(), reg.allocation, llvm_name!("ldtmp"))
+                        .unwrap();
+                    return ExprValue::Float(val.into_float_value());
+                }
+                Type::Bool => {
+                    let as_i8 = codegen.builder.build_load(codegen.context.i8_type(), reg.allocation, llvm_name!("ldtmp"))
+                        .unwrap();
+                    let ext = codegen.builder.build_int_truncate(as_i8.into_int_value(), codegen.context.bool_type(), llvm_name!("to_bool"))
+                        .unwrap();
+                    return ExprValue::Int(ext);
+                }
+                _ => todo!()
+            }
+        }
+        else {
+            return self;
         }
     }
 }
@@ -61,27 +99,60 @@ impl<'db, 'ctx> Codegen<'db, 'ctx> {
         }
     }
 
-    fn stmt(&mut self, ast: &AstReadonly, stmt: StmtId) -> Option<ExprValue<'ctx>> {
+    fn allocate_tmp(&mut self, typ: TypId, incoming_reg: Option<TypedReg<'ctx>>) -> TypedReg<'ctx> {
+        if let Some(incoming) = incoming_reg && typ == incoming.typ {
+            return incoming;
+        }
+
+        // TODO... this would be easier to do if we had a system of intermediate
+        // types / structs. Also... it looks like we need to build structs in order
+        // to be able to have multiple allocas anyway...
+        let ptr = match self.db.get(typ) {
+            Type::Int => self.alloca.build_alloca(self.context.i64_type(), llvm_name!("tmp")),
+            Type::Float => self.alloca.build_alloca(self.context.f32_type(), llvm_name!("tmp")),
+            _ => todo!()
+        }.unwrap();
+
+        TypedReg {
+            allocation: ptr,
+            typ,
+        }
+    }
+
+    fn stmt(&mut self, ast: &AstReadonly, stmt: StmtId, reg: Option<TypedReg<'ctx>>) -> Option<ExprValue<'ctx>> {
         let stmt = ast.stmts.get(stmt);
         match stmt {
             Stmt::Declare(declare) => todo!(),
             Stmt::Expression(expression) => {
-                Some(self.expr(ast, expression.expression))
+                Some(self.expr(ast, expression.expression, reg))
             },
             Stmt::ClassDeclare(class_declare) => todo!(),
         }
     }
 
-    fn expr(&mut self, ast: &AstReadonly, expr: ExprId) -> ExprValue<'ctx> {
+    /// Calls expr() recursively, but forces the computed value to be stored into
+    /// the given reg if it isn't already.
+    fn fold_expr(&mut self, ast: &AstReadonly, expr: ExprId, reg: TypedReg<'ctx>) {
+        let value = self.expr(ast, expr, Some(reg));
+        if let ExprValue::Reg(got) = value && got.allocation == reg.allocation {
+            return;
+        }
+
+        // Need to build a store into the register.
+        self.store_value(reg.allocation, value);
+    }
+
+    #[must_use]
+    fn expr(&mut self, ast: &AstReadonly, expr: ExprId, reg: Option<TypedReg<'ctx>>) -> ExprValue<'ctx> {
         let expr = ast.exprs.get(expr);
         match expr {
             Expr::AllocateClosure(allocate_closure) => {
                 // TODO: Actually allocate the closure.
-                self.expr(ast, allocate_closure.inner)
+                self.expr(ast, allocate_closure.inner, reg)
             },
             Expr::Binary(binary) => {
-                let lhs = self.expr(ast, binary.left);
-                let rhs = self.expr(ast, binary.right);
+                let lhs = self.expr(ast, binary.left, None);
+                let rhs = self.expr(ast, binary.right, None);
 
                 match (lhs, rhs) {
                     (ExprValue::Int(lhs), ExprValue::Int(rhs)) => {
@@ -112,7 +183,7 @@ impl<'db, 'ctx> Codegen<'db, 'ctx> {
                 }
             },
             Expr::Unary(unary) => {
-                let inner = self.expr(ast, unary.inner);
+                let inner = self.expr(ast, unary.inner, None);
 
                 if unary.op == Tok::Not {
                     // Must be a boolean, i.e. i1.
@@ -171,11 +242,16 @@ impl<'db, 'ctx> Codegen<'db, 'ctx> {
                 ExprValue::Int(self.context.bool_type().const_int(value, false))
             },
             Expr::Block(block) => {
-                // TODO: Need to allocate a value for the block, maybe? Not sure...
-                let mut value = None;
-                for stmt in &block.stmts {
-                    value = self.stmt(ast, *stmt);
+                let Some((last, rest)) = block.stmts.split_last() else {
+                    return ExprValue::Void;
+                };
+
+                for stmt in rest {
+                    self.stmt(ast, *stmt, None);
                 }
+
+                // Pass reg into last expr in block
+                let value = self.stmt(ast, *last, reg);
 
                 if self.db.type_generates_value(block.typ) {
                     return value.expect("ICE: Expected this block to generate a value due to its type");
@@ -183,7 +259,39 @@ impl<'db, 'ctx> Codegen<'db, 'ctx> {
                 // No value, return that as such.
                 return ExprValue::Void;
             },
-            Expr::If(_) => todo!(),
+            Expr::If(if_) => {
+                // If expressions require that we build a Reg even if we end up
+                // with a simple type like integers. This is because we aren't
+                // building phi nodes ourselves, we're letting LLVM handle that.
+                let reg = self.allocate_tmp(if_.typ, reg);
+
+                let condition = self.expr(ast, if_.condition, None)
+                    .normalize(self);
+
+                let then_block = self.context.append_basic_block(self.cur_fun(), llvm_name!("if.then"));
+                let else_block = self.context.append_basic_block(self.cur_fun(), llvm_name!("if.else"));
+                let cont_block = self.context.append_basic_block(self.cur_fun(), llvm_name!("if.cont"));
+
+                self.builder.build_conditional_branch(condition.unwrap_int(), then_block, else_block)
+                    .unwrap();
+                
+                self.builder.position_at_end(then_block);
+                self.fold_expr(ast, if_.then_branch, reg);
+                self.builder.build_unconditional_branch(cont_block).unwrap();
+
+                self.builder.position_at_end(else_block);
+                if let Some(else_branch) = if_.else_branch {
+                    self.fold_expr(ast, else_branch, reg);
+                }
+                else {
+                    // TODO... how do we even handle Reg for void values?
+                }
+                self.builder.build_unconditional_branch(cont_block).unwrap();
+
+                self.builder.position_at_end(cont_block);
+
+                ExprValue::Reg(reg)
+            },
             Expr::Print(print) => todo!(),
             Expr::Str(_) => todo!(),
             Expr::New(_) => todo!(),
@@ -214,6 +322,7 @@ impl<'db, 'ctx> Codegen<'db, 'ctx> {
             ExprValue::Int(int_value) => {
                 let store_insn = self.builder.build_store(dest_addr, int_value).unwrap();
                 store_insn.set_alignment(8).unwrap(); // TODO: Need to figure out how to carry this info around...
+                // TODO: Need to specially support booleans...
             }
             ExprValue::Float(float_value) => {
                 self.builder.build_store(dest_addr, float_value).unwrap();
@@ -230,6 +339,12 @@ impl<'db, 'ctx> Codegen<'db, 'ctx> {
                 // move to its final stack slot or return value slot.
                 let size_value = self.context.i64_type().const_int(si.size as u64, false);
                 self.builder.build_memcpy(dest_addr, si.align, pointer_value, si.align, size_value).unwrap();
+            }
+            ExprValue::Reg(reg) => {
+                let align = 8;
+                // TODO: Need real size values. Probably an intermediate IR would help..?
+                let size_value = self.context.i64_type().const_int(8 as u64, false);
+                self.builder.build_memcpy(dest_addr, align, reg.allocation, align, size_value).unwrap();
             }
             ExprValue::Void => {
                 // Nothing to do.
@@ -270,7 +385,7 @@ impl<'db, 'ctx> Codegen<'db, 'ctx> {
         let logic_block = self.context.append_basic_block(llvm_fun, llvm_name!("entry"));
         self.builder.position_at_end(logic_block);
 
-        let ret_val = self.expr(ast, body);
+        let ret_val = self.expr(ast, body, None);
         self.finish_return(ret_val);
 
         // Allocas are all finished, build the jump to the logic.
