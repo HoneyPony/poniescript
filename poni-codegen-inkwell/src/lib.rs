@@ -4,6 +4,7 @@ use inkwell::{AddressSpace, builder::Builder, context::Context, module::Linkage,
 use poniescript_core::{Args, db::*, expr::*, lexer::Tok, typ::*};
 
 mod output;
+mod ir;
 
 macro_rules! llvm_name {
     ($s:expr) => { $s }
