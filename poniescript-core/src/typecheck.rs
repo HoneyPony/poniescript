@@ -1,5 +1,6 @@
 
 use std::sync::Arc;
+use rustc_hash::FxHashSet;
 
 use crate::db::*;
 use crate::lexer::{Tok, Token};
@@ -30,6 +31,9 @@ struct TypeChecker<'db> {
 
 	/// Which class we're currently in. Used to give types to SelfVal.
 	current_class: Option<TypId>,
+
+	/// Field initializers can be reached before their class is checked.
+	checked_fields: FxHashSet<VarId>,
 
 	/// A vector of the 'break' statements inside the current loop.
 	break_exprs: Vec<ExprId>,
@@ -115,6 +119,7 @@ impl<'db> TypeChecker<'db> {
 			return_types: Vec::new(),
 
 			current_class: None,
+			checked_fields: FxHashSet::default(),
 
 			break_exprs: Vec::new(),
 		}
@@ -1787,7 +1792,7 @@ impl<'db> TypeChecker<'db> {
 
 				elem_ty
 			}
-			Expr::Variable(var) => self.db.get(var.identity).typ,
+			Expr::Variable(var) => self.read_type(ast, var.identity)?,
 			Expr::Assign(assign) => {
 				// I'm not sure EXACTLY how I want to do assigns, but I think
 				// it's straightforward enough to do it like this:
@@ -2315,7 +2320,7 @@ impl<'db> TypeChecker<'db> {
 					if let Some(property) = self.db.lookup_property(lhs, propname.lexeme) {
 						var_chain.push(property);
 						// The LHS type advances as we walk the chain.
-						lhs = self.db.get_var_type(property);
+						lhs = self.read_type(ast, property)?;
 					}
 					else {
 						type_error!(self,
@@ -2339,7 +2344,7 @@ impl<'db> TypeChecker<'db> {
 					var_chain.push(property);
 					get.vars = var_chain;
 
-					return Ok(self.db.get_var_type(property));
+					return self.read_type(ast, property);
 				}
 
 				// Check for possible function capture. If so, then we turn this
@@ -2972,6 +2977,33 @@ impl<'db> TypeChecker<'db> {
 		result
 	}
 
+	// Globals are checked before classes. If a global reads a field with an
+	// inferred type, check just that field and the fields it reads, not the
+	// entire class (other fields might depend on later globals).
+	fn read_type(&mut self, ast: &AstProxy, var: VarId) -> Result<TypId> {
+		if self.db.get_var_type(var) == self.db.types.unassigned {
+			if let Some(class) = self.db.get(var).class {
+				let enclosing_class = self.current_class;
+				self.current_class = Some(self.db.put_type(Type::Class(class)));
+				let result = self.check_field(ast, var);
+				self.current_class = enclosing_class;
+				result?;
+			}
+		}
+		Ok(self.db.get_var_type(var))
+	}
+
+	fn check_field(&mut self, ast: &AstProxy, var: VarId) -> Result<()> {
+		let Some(mut init) = self.db.get(var).initializer else { return Ok(()); };
+		// Mark before descending. Initializers can refer back to each other,
+		// and a second check could revisit already-promoted expressions.
+		if self.checked_fields.insert(var) {
+			self.check_assign(ast, &self.db.get(var).location.clone(), var, &mut init, true, true)?;
+			self.db.get_mut(var).initializer = Some(init);
+		}
+		Ok(())
+	}
+
 	fn check_class(&mut self, ast: &AstProxy, class_declare: &mut ClassDeclare) -> Result<()> {
 		let enclosing_class = self.current_class;
 		self.current_class = Some(self.db.put_type(Type::Class(class_declare.identity)));
@@ -2979,14 +3011,7 @@ impl<'db> TypeChecker<'db> {
 		// Iterate class variables in the order found in the DB.
 		let vars = std::mem::take(&mut self.db.get_mut(class_declare.identity).vars);
 		for var in &vars {
-			if let Some(initializer) = self.db.get(*var).initializer {
-				let mut init = initializer;
-				self.check_assign(ast, &self.db.get(*var).location.clone(), *var, &mut init, true,
-					// Declarations are allowed to assign to readonly variables.
-					true)?;
-				// Be sure to manually copy the expr back
-				self.db.get_mut(*var).initializer = Some(init);
-			}
+			self.check_field(ast, *var)?;
 		}
 		self.db.get_mut(class_declare.identity).vars = vars;
 
